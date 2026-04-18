@@ -1,0 +1,267 @@
+import json
+import csv
+import numpy as np
+import matplotlib.pyplot as plt
+
+# ------------------------------
+# STORAGE FUNCTIONS
+# ------------------------------
+def save_data(data, filename="students.json"):
+    try:
+        with open(filename, "w") as f:
+            json.dump(data, f, indent=4)
+    except Exception as e:
+        print("Error saving data:", e)
+
+def load_data(filename="students.json"):
+    try:
+        with open(filename, "r") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+    except json.JSONDecodeError:
+        return {}
+
+def export_csv(data, filename="marks.csv"):
+    try:
+        with open(filename, "w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["ID", "Name", "Subject", "Marks"])
+
+            for sid, student in data.items():
+                for sub, marks in student["subjects"].items():
+                    writer.writerow([sid, student["name"], sub, marks])
+    except Exception as e:
+        print("Error exporting CSV:", e)
+
+# ------------------------------
+# VALIDATORS
+# ------------------------------
+def validate_marks(m):
+    if m < 0 or m > 100:
+        raise ValueError("Marks must be between 0 and 100")
+
+def validate_attendance(a):
+    if a < 0 or a > 100:
+        raise ValueError("Attendance must be between 0 and 100")
+
+# ------------------------------
+# CORE FUNCTIONS
+# ------------------------------
+def add_student(data):
+    sid = input("Enter ID: ").strip()
+    if not sid:
+        print("Invalid ID")
+        return
+
+    name = input("Enter Name: ").strip()
+    if not name:
+        print("Invalid Name")
+        return
+
+    try:
+        n = int(input("Number of subjects: "))
+    except ValueError:
+        print("Invalid number")
+        return
+
+    subjects = {}
+
+    for _ in range(n):
+        sub = input("Subject: ").strip()
+        if not sub:
+            print("Invalid subject name")
+            return
+
+        try:
+            marks = float(input("Marks: "))
+            validate_marks(marks)
+        except ValueError as e:
+            print("Invalid marks:", e)
+            return
+
+        subjects[sub] = marks
+
+    try:
+        attendance = float(input("Attendance %: "))
+        validate_attendance(attendance)
+    except ValueError as e:
+        print("Invalid attendance:", e)
+        return
+
+    remarks = input("Teacher Remarks: ").strip()
+
+    data[sid] = {
+        "name": name,
+        "subjects": subjects,
+        "attendance": attendance,
+        "remarks": remarks
+    }
+
+    print("Student added successfully!")
+
+def view_students(data):
+    if not data:
+        print("No student data available.")
+        return
+
+    for sid, s in data.items():
+        print("\nID:", sid)
+        print("Name:", s["name"])
+        print("Subjects:", s["subjects"])
+        print("Attendance:", s["attendance"])
+        print("Remarks:", s["remarks"])
+
+def search_student(data):
+    key = input("Enter ID/Name: ").lower()
+
+    found = False
+    for sid, s in data.items():
+        if key in sid.lower() or key in s["name"].lower():
+            print("\nFound Student:")
+            print("ID:", sid)
+            print("Details:", s)
+            found = True
+
+    if not found:
+        print("No student found.")
+
+# ------------------------------
+# ANALYTICS
+# ------------------------------
+def class_average(data):
+    all_marks = []
+    for s in data.values():
+        all_marks.extend(list(s["subjects"].values()))
+
+    return np.mean(all_marks) if all_marks else 0
+
+def risk_prediction(avg):
+    if avg < 40:
+        return "High Risk"
+    elif avg < 60:
+        return "Medium Risk"
+    return "Safe"
+
+def attendance_alert(data):
+    found = False
+    for sid, s in data.items():
+        if s["attendance"] < 75:
+            print("Low Attendance:", sid, "-", s["name"])
+            found = True
+
+    if not found:
+        print("No attendance issues.")
+
+# ------------------------------
+# VISUALIZATION
+# ------------------------------
+def student_chart(student):
+    if not student["subjects"]:
+        print("No subject data available.")
+        return
+
+    subjects = list(student["subjects"].keys())
+    marks = list(student["subjects"].values())
+
+    plt.figure()
+    plt.bar(subjects, marks)
+    plt.title("Subject Scores")
+    plt.xlabel("Subjects")
+    plt.ylabel("Marks")
+    plt.show()
+
+def attendance_pie(student):
+    present = student["attendance"]
+    absent = 100 - present
+
+    plt.figure()
+    plt.pie([present, absent], labels=["Present", "Absent"], autopct="%1.1f%%")
+    plt.title("Attendance")
+    plt.show()
+
+def marks_histogram(data):
+    marks = []
+    for s in data.values():
+        marks.extend(list(s["subjects"].values()))
+
+    if not marks:
+        print("No marks data available.")
+        return
+
+    plt.figure()
+    plt.hist(marks)
+    plt.title("Marks Distribution")
+    plt.xlabel("Marks")
+    plt.ylabel("Frequency")
+    plt.show()
+
+# ------------------------------
+# MAIN MENU
+# ------------------------------
+def main():
+    data = load_data()
+
+    while True:
+        print("\n===== SAPAS MENU =====")
+        print("1. Add Student")
+        print("2. View Students")
+        print("3. Search Student")
+        print("4. Save Data")
+        print("5. Export CSV")
+        print("6. Class Analytics")
+        print("7. Attendance Alert")
+        print("8. Student Chart")
+        print("9. Histogram")
+        print("10. Exit")
+
+        choice = input("Enter choice: ")
+
+        if choice == "1":
+            add_student(data)
+
+        elif choice == "2":
+            view_students(data)
+
+        elif choice == "3":
+            search_student(data)
+
+        elif choice == "4":
+            save_data(data)
+            print("Data saved!")
+
+        elif choice == "5":
+            export_csv(data)
+            print("CSV exported!")
+
+        elif choice == "6":
+            avg = class_average(data)
+            print("Class Average:", round(avg, 2))
+            print("Risk Level:", risk_prediction(avg))
+
+        elif choice == "7":
+            attendance_alert(data)
+
+        elif choice == "8":
+            sid = input("Enter Student ID: ")
+            if sid in data:
+                student_chart(data[sid])
+                attendance_pie(data[sid])
+            else:
+                print("Student not found")
+
+        elif choice == "9":
+            marks_histogram(data)
+
+        elif choice == "10":
+            print("Exiting program...")
+            break
+
+        else:
+            print("Invalid choice. Try again.")
+
+# ------------------------------
+# RUN PROGRAM
+# ------------------------------
+if __name__ == "__main__":
+    main()
